@@ -6,7 +6,7 @@ public sealed record Order(int DocEntry, string CardCode, string NumAtCard, Date
 public sealed record NewOrder(string CardCode, string NumAtCard, DateOnly DocDueDate, IReadOnlyList<Line> DocumentLines);
 public sealed record Line(string ItemCode, decimal Quantity, decimal UnitPrice);
 
-/// <summary>Mode: down, reject or lose-reply. Times: how many requests it affects.</summary>
+/// <summary>Mode: down, slow, reject or lose-reply. Times: how many requests it affects.</summary>
 public sealed record Fault(string Mode, int Times);
 
 /// <summary>
@@ -37,7 +37,7 @@ public static partial class FakeErpApp
 
         app.MapPost("/faults", (Fault next) =>
         {
-            if (next.Mode is not ("none" or "down" or "reject" or "lose-reply")) return Results.BadRequest();
+            if (next.Mode is not ("none" or "down" or "slow" or "reject" or "lose-reply")) return Results.BadRequest();
             lock (gate) fault = next;
             return Results.NoContent();
         });
@@ -52,10 +52,11 @@ public static partial class FakeErpApp
             lock (gate) return Results.Ok(new { value = orders.Where(o => filter == "" || o.NumAtCard == reference).ToArray() });
         });
 
-        app.MapPost("/b1s/v2/Orders", (NewOrder order, HttpContext context) =>
+        app.MapPost("/b1s/v2/Orders", async (NewOrder order, HttpContext context) =>
         {
             if (Fails("down")) return Results.StatusCode(503);
             if (Fails("reject")) return Error($"Invalid BP code '{order.CardCode}'");
+            if (Fails("slow")) await Task.Delay(1_000);
             Order saved;
             lock (gate)
             {

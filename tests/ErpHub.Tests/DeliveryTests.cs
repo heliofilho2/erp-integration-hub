@@ -59,13 +59,14 @@ public class DeliveryTests(Containers containers)
     public async Task Many_copies_of_the_message_deliver_once()
     {
         await using var stage = await Stage.StartAsync(containers);
-        await stage.BreakErpAsync("down", 2);
+        // Slow enough for the copies to overlap: each one looks before any of them has saved.
+        await stage.BreakErpAsync("slow");
         var id = await stage.SendAsync("1");
         // What a crash between publishing and committing would leave behind, many times over.
         await stage.ExecuteAsync($"INSERT INTO outbox (order_id) SELECT '{id}' FROM generate_series(1, 40)");
         await stage.WaitForAsync(id, "delivered");
         for (var i = 0; i < 100 && await CountAsync(stage, "outbox") > 0; i++) await Task.Delay(100);
-        await Task.Delay(1_000);
+        await Task.Delay(2_000);
 
         Assert.Single(await stage.ErpOrdersAsync());
     }
