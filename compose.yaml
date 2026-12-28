@@ -1,0 +1,61 @@
+# For trying the project on your machine. The passwords below are public, so do not reuse them.
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: hub
+      POSTGRES_PASSWORD: local-only
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "hub", "-h", "127.0.0.1"]
+      interval: 2s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:4.4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: hub
+      RABBITMQ_DEFAULT_PASS: local-only
+    ports: ["127.0.0.1:15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  erp:
+    build:
+      context: .
+      args: { PROJECT: FakeErp }
+    ports: ["127.0.0.1:8081:8080"]
+
+  hub:
+    build:
+      context: .
+      args: { PROJECT: ErpHub }
+    environment:
+      Hub__Postgres: Host=postgres;Username=hub;Password=local-only
+      Hub__RabbitMq: amqp://hub:local-only@rabbitmq
+      Hub__ErpUrl: http://erp:8080/b1s/v2/
+      Hub__ApiKey: local-only-api-key
+      Hub__Stores__demo-shop: local-only-store-secret
+      # Short on purpose, to see the retries. The defaults last about two and a half hours.
+      Hub__Attempts: 4
+      Hub__RetryMin: "00:00:01"
+      Hub__RetryMax: "00:00:05"
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      erp: { condition: service_started }
+
+  demo:
+    profiles: [demo]
+    build:
+      context: .
+      args: { PROJECT: Demo }
+    environment:
+      HUB_URL: http://hub:8080/
+      ERP_URL: http://erp:8080/
+      HUB_API_KEY: local-only-api-key
+      STORE_SECRET: local-only-store-secret
+    depends_on: [hub, erp]
