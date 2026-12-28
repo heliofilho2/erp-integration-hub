@@ -53,7 +53,7 @@ async Task<(HttpStatusCode Status, Guid Id)> SendAsync(string name)
     });
     var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
     byte[] signed = [.. Encoding.ASCII.GetBytes(timestamp + "."), .. body];
-    using var request = new HttpRequestMessage(HttpMethod.Post, "webhooks/demo-shop/orders") { Content = new ByteArrayContent(body) };
+    using var request = new HttpRequestMessage(HttpMethod.Post, "webhooks/demo/orders") { Content = new ByteArrayContent(body) };
     request.Headers.Add("X-Timestamp", timestamp);
     request.Headers.Add("X-Signature", Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), signed)));
     using var response = await hub.SendAsync(request);
@@ -74,7 +74,7 @@ async Task ShowAsync(Guid id, string expected, string? nameInErp)
         Console.WriteLine($"   {e.GetProperty("at").GetDateTime():HH:mm:ss.fff}  {e.GetProperty("kind").GetString(),-18} {e.GetProperty("detail").GetString()}");
     Check(details.GetProperty("order").GetProperty("status").GetString() == expected, $"the order is {expected}");
     if (nameInErp is null) return;
-    var filter = Uri.EscapeDataString($"NumAtCard eq 'demo-shop:{run}-{nameInErp}'");
+    var filter = Uri.EscapeDataString($"NumAtCard eq 'demo:{run}-{nameInErp}'");
     var copies = (await erp.GetFromJsonAsync<JsonElement>($"b1s/v2/Orders?$filter={filter}")).GetProperty("value").GetArrayLength();
     Check(copies == 1, $"the ERP has {copies} copy of it");
 }

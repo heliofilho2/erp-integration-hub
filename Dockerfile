@@ -5,9 +5,8 @@ COPY . .
 RUN dotnet publish "src/$PROJECT" -c Release -o /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
-ARG PROJECT
 WORKDIR /app
 COPY --from=build /app .
-ENV APP="$PROJECT.dll"
 USER $APP_UID
-ENTRYPOINT ["sh", "-c", "exec dotnet \"$APP\""]
+# compose.yaml says which program. There is no shell, because it drops variables with a hyphen in the name.
+ENTRYPOINT ["dotnet"]

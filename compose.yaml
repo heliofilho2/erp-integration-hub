@@ -26,19 +26,21 @@ services:
     build:
       context: .
       args: { PROJECT: FakeErp }
+    command: FakeErp.dll
     ports: ["127.0.0.1:8081:8080"]
 
   hub:
     build:
       context: .
       args: { PROJECT: ErpHub }
+    command: ErpHub.dll
     environment:
       Hub__Postgres: Host=postgres;Username=hub;Password=local-only
       Hub__RabbitMq: amqp://hub:local-only@rabbitmq
       Hub__ErpUrl: http://erp:8080/b1s/v2/
       Hub__ApiKey: local-only-api-key
-      Hub__Stores__demo-shop: local-only-store-secret
-      # Short on purpose, to see the retries. The defaults last about two and a half hours.
+      Hub__Stores__demo: local-only-store-secret
+      # Short on purpose, to see the retries. The defaults last about an hour and a half.
       Hub__Attempts: 4
       Hub__RetryMin: "00:00:01"
       Hub__RetryMax: "00:00:05"
@@ -53,6 +55,7 @@ services:
     build:
       context: .
       args: { PROJECT: Demo }
+    command: Demo.dll
     environment:
       HUB_URL: http://hub:8080/
       ERP_URL: http://erp:8080/
